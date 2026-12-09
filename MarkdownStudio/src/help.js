@@ -102,6 +102,48 @@ const HELP = [
           { syntax: '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}', desc: '矩阵；& 分列、\\\\ 换行。注：源码里每条 LaTeX 换行都要写两个反斜杠', insert: '$$\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}$$\n\n' },
           { syntax: '\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}', desc: '多行对齐公式，用 & 指定对齐位置', insert: '$$\\begin{aligned} \\text{EV} &= \\sigma_{EV}^2 \\\\ \\text{AV} &= \\sigma_{AV}^2 \\end{aligned}$$\n\n' }
         ]
+      },
+      {
+        title: '带分数、组合数与分段函数',
+        rows: [
+          { syntax: '1\\frac{1}{2}   1\\;\\frac{1}{2}', desc: '带分数写法：整数与分数直接相邻；用 \\; 增加适当间距。注意：假分数本身写成 \\frac{3}{2}', insert: '$$1\\;\\frac{1}{2} = \\frac{3}{2}$$\n\n' },
+          { syntax: '\\binom{n}{k}', desc: '二项式系数 / 组合数', insert: '$$\\binom{n}{k} = \\frac{n!}{k!(n-k)!}$$\n\n' },
+          { syntax: '\\begin{cases} ... \\end{cases}', desc: '分段函数或方程组；& 对齐，\\\\ 换行', insert: '$$f(x)=\\begin{cases}x^2, & x \\ge 0 \\\\ -x, & x < 0\\end{cases}$$\n\n' }
+        ]
+      },
+      {
+        title: '微分、偏导与统计符号',
+        rows: [
+          { syntax: '\\frac{dy}{dx}   f\'(x)', desc: '导数的分式写法与撇号写法', insert: '$$\\frac{dy}{dx} = f\'(x)$$\n\n' },
+          { syntax: '\\frac{\\partial f}{\\partial x}', desc: '偏导数；\\partial 生成偏导符号', insert: '$$\\frac{\\partial f}{\\partial x}$$\n\n' },
+          { syntax: '\\prod_{i=1}^{n} x_i', desc: '连乘；用法与求和 \\sum 类似', insert: '$$\\prod_{i=1}^{n} x_i$$\n\n' },
+          { syntax: '\\bar{x} \\quad s^2 \\quad N(\\mu,\\sigma^2)', desc: '均值、方差与正态分布的常见统计写法', insert: '$$X \\sim N(\\mu,\\sigma^2)$$\n\n' }
+        ]
+      },
+      {
+        title: '集合、逻辑与关系',
+        rows: [
+          { syntax: '\\in \\notin \\subseteq \\cup \\cap \\emptyset', desc: '属于、不属于、子集、并集、交集和空集', insert: '$$A \\subseteq B,\\quad A \\cup B,\\quad A \\cap B$$\n\n' },
+          { syntax: '\\forall \\exists \\neg \\land \\lor', desc: '全称量词、存在量词、非、且、或', insert: '$$\\forall x \\in A,\\; \\exists y \\in B$$\n\n' },
+          { syntax: '\\equiv \\propto \\sim \\cong', desc: '恒等、正比、相似 / 分布于、全等', insert: '$$y \\propto x,\\quad X \\sim N(0,1)$$\n\n' }
+        ]
+      },
+      {
+        title: '字体、颜色与间距',
+        rows: [
+          { syntax: '\\mathrm{ABC} \\mathbf{x} \\mathit{x} \\mathbb{R}', desc: '正体、粗体、斜体与黑板粗体；单位建议用 \\mathrm{}', insert: '$$25\\,\\mathrm{mm},\\quad \\mathbf{x} \\in \\mathbb{R}^n$$\n\n' },
+          { syntax: '\\, \\; \\quad \\qquad \\! ', desc: '从小到大的正间距，以及负间距；适合数值与单位、积分项排版', insert: '$$F = 25\\,\\mathrm{N} \\qquad \\int f(x)\\,dx$$\n\n' },
+          { syntax: '\\color{red}{x}   \\textcolor{blue}{y}', desc: '公式局部着色。建议正式报告少量使用，打印前检查黑白可读性', insert: '$$\\color{red}{NG} \\quad \\textcolor{blue}{OK}$$\n\n' },
+          { syntax: '\\displaystyle \\frac{a}{b}', desc: '在行内公式中强制使用较大的展示样式；独立公式通常无需添加', insert: '行内大分式 $\\displaystyle \\frac{a}{b}$。\n' }
+        ]
+      },
+      {
+        title: '括号、定界符与标注',
+        rows: [
+          { syntax: '\\left[ ... \\right]   \\left\\{ ... \\right\\}', desc: '自动伸缩的方括号和花括号；花括号本身需要转义', insert: '$$\\left\\{ \\frac{a}{b} \\right\\}$$\n\n' },
+          { syntax: '\\underbrace{a+b}_{说明}', desc: '下方大括号标注；上方标注使用 \\overbrace', insert: '$$\\underbrace{EV^2+AV^2}_{GRR^2}$$\n\n' },
+          { syntax: '\\cancel{x}', desc: '删除线式约分命令可能因渲染器版本而不支持；失败时改用普通推导步骤', insert: null }
+        ]
       }
     ]
   },

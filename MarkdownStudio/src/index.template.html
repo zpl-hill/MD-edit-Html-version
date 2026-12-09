@@ -24,6 +24,7 @@
 
     <span class="toolbar-sep"></span>
     <button class="tbtn" data-action="image" title="插入图片 (Alt+I)：可选内嵌 Base64 或引用路径">插入图片</button>
+    <button class="tbtn" data-action="color" title="字体颜色 (Alt+Shift+C)">🎨 字体颜色</button>
 
     <span class="toolbar-sep"></span>
     <div class="view-switch" role="group" aria-label="视图模式">
@@ -61,6 +62,26 @@
     <button class="tbtn" data-action="about" title="关于与许可证">关于</button>
   </div>
 </header>
+
+<div class="color-menu" id="color-menu" role="menu" aria-label="字体颜色" hidden>
+  <p class="color-menu-title">预设颜色</p>
+  <div class="color-palette">
+    <button class="color-option" type="button" role="menuitem" data-color-clear="1"><span class="color-swatch" style="background:linear-gradient(135deg,#fff 45%,#d33 46%,#d33 54%,#fff 55%)"></span><span>默认（清除颜色）</span></button>
+    <button class="color-option" type="button" role="menuitem" data-color-hex="#E53935"><span class="color-swatch" style="background:#E53935"></span><span>红色</span></button>
+    <button class="color-option" type="button" role="menuitem" data-color-hex="#EF6C00"><span class="color-swatch" style="background:#EF6C00"></span><span>橙色</span></button>
+    <button class="color-option" type="button" role="menuitem" data-color-hex="#2E7D32"><span class="color-swatch" style="background:#2E7D32"></span><span>绿色</span></button>
+    <button class="color-option" type="button" role="menuitem" data-color-hex="#1976D2"><span class="color-swatch" style="background:#1976D2"></span><span>蓝色</span></button>
+    <button class="color-option" type="button" role="menuitem" data-color-hex="#7B1FA2"><span class="color-swatch" style="background:#7B1FA2"></span><span>紫色</span></button>
+    <button class="color-option" type="button" role="menuitem" data-color-hex="#616161"><span class="color-swatch" style="background:#616161"></span><span>灰色</span></button>
+  </div>
+  <div class="color-menu-divider"></div>
+  <p class="color-menu-title">最近使用</p>
+  <div class="color-recent" id="color-recent"></div>
+  <div class="color-menu-divider"></div>
+  <label class="color-custom-label" for="custom-color-input">自定义颜色
+    <input type="color" id="custom-color-input" value="#1976d2" aria-label="选择自定义字体颜色">
+  </label>
+</div>
 
 <div class="tabbar" id="tabbar" role="tablist" aria-label="已打开的文档标签"></div>
 

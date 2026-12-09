@@ -1,7 +1,6 @@
 /* storage.js — StorageAdapter：IndexedDB 主 + localStorage 辅 + 内存降级（SDD 第 8 章）。
    所有外部存储访问均有异常保护；偏好与最近文件元数据始终走 localStorage（带 try/catch）。 */
 import { detectCapabilities, supportsCompression } from "./platform.js";
-
 const PREF_KEY = 'mdstudio.prefs';
 const RECENT_KEY = 'mdstudio.recent';
 const EMERGENCY_KEY = 'mdstudio.emergency';
@@ -58,6 +57,19 @@ export function touchRecent(meta) {
   trimmed.forEach(item => memoryRecent.push(item));
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(trimmed)); } catch (e) { /* ignore */ }
   return trimmed;
+}
+
+export function forgetRecent(id) {
+  const remaining = listRecent().filter(item => item.id !== id);
+  memoryRecent.length = 0;
+  remaining.forEach(item => memoryRecent.push(item));
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(remaining));
+    return true;
+  } catch (e) {
+    console.warn('[recent] 删除最近记录失败:', e);
+    return false;
+  }
 }
 
 function reqPromise(request) {

@@ -65,6 +65,33 @@ export function createEditor(options) {
     parent: options.parent
   });
 
+  function findColorWrapper(text, from, to) {
+    const tagPattern = /<\/?span\b[^>]*>/gi;
+    const stack = [];
+    let match;
+    while ((match = tagPattern.exec(text)) !== null) {
+      if (/^<\/span/i.test(match[0])) {
+        const opening = stack.pop();
+        if (opening && opening.colorClass && opening.start <= from && to <= match.index) {
+          return {
+            start: opening.start,
+            openEnd: opening.end,
+            closeStart: match.index,
+            end: tagPattern.lastIndex
+          };
+        }
+      } else {
+        const classMatch = /\bclass\s*=\s*(["'])(md-color-(?:red|orange|green|blue|purple|gray|custom-[0-9a-f]{6}))\1/i.exec(match[0]);
+        stack.push({
+          start: match.index,
+          end: tagPattern.lastIndex,
+          colorClass: classMatch ? classMatch[2].toLowerCase() : null
+        });
+      }
+    }
+    return null;
+  }
+
   view.scrollDOM.addEventListener('scroll', () => {
     const el = view.scrollDOM;
     const ratio = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
@@ -91,6 +118,59 @@ export function createEditor(options) {
       if (view.dom.offsetParent !== null) view.focus();
     },
     insertText(text) { view.dispatch(view.state.replaceSelection(String(text))); view.focus(); },
+    applyColor(colorClass) {
+      if (colorClass != null && !/^md-color-(?:red|orange|green|blue|purple|gray|custom-[0-9a-f]{6})$/.test(colorClass)) {
+        throw new Error('不支持的字体颜色');
+      }
+      const state = view.state;
+      const selection = state.selection.main;
+      const text = state.doc.toString();
+      if (!selection.empty) {
+        const picked = text.slice(selection.from, selection.to);
+        if (/\n[ \t]*\n/.test(picked)) {
+          throw new Error('不支持跨段落上色：请只在同一段落内选择文字');
+        }
+        if (/(^|\n)[ \t]*(?:#{1,6}\s|[-*+]\s|>\s|\d+[.)]\s|\|)/.test(picked)) {
+          throw new Error('选区包含了标题 / 列表 / 表格的行首标记，请只选中文字部分');
+        }
+      }
+      const wrapper = selection.empty ? null : findColorWrapper(text, selection.from, selection.to);
+      const openTag = colorClass ? '<span class="' + colorClass + '">' : '';
+      let from = selection.from;
+      let to = selection.to;
+      let insert;
+      let selectedFrom;
+      let selectedTo;
+
+      if (selection.empty) {
+        const placeholder = '彩色文字';
+        insert = colorClass ? openTag + placeholder + '</span>' : placeholder;
+        from = to = selection.from;
+        selectedFrom = from + openTag.length;
+        selectedTo = selectedFrom + placeholder.length;
+      } else if (wrapper) {
+        const inner = text.slice(wrapper.openEnd, wrapper.closeStart);
+        from = wrapper.start;
+        to = wrapper.end;
+        insert = colorClass ? openTag + inner + '</span>' : inner;
+        const innerOffset = colorClass ? openTag.length : 0;
+        selectedFrom = from + innerOffset + selection.from - wrapper.openEnd;
+        selectedTo = from + innerOffset + selection.to - wrapper.openEnd;
+      } else if (colorClass) {
+        const selectedText = text.slice(selection.from, selection.to);
+        insert = openTag + selectedText + '</span>';
+        selectedFrom = selection.from + openTag.length;
+        selectedTo = selectedFrom + selectedText.length;
+      } else {
+        return;
+      }
+
+      view.dispatch({
+        changes: { from, to, insert },
+        selection: CM.EditorSelection.range(selectedFrom, selectedTo)
+      });
+      view.focus();
+    },
     focus() { view.focus(); },
     onChange(fn) { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; },
     onScroll(fn) { scrollListeners.push(fn); },

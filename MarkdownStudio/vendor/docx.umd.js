@@ -28567,7 +28567,7 @@ MAX: 9026 };
 	*/
 	var findLocationOfText = (node, text) => traverse(node).filter((p) => p.text.includes(text));
 	// src/patcher/replacer.ts
-	var SPLIT_TOKEN = "￿";
+	var SPLIT_TOKEN = "\uFFFF";
 	/**
 	* Replaces placeholder text in XML with new content from a patch.
 	*

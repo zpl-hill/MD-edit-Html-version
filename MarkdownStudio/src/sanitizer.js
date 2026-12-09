@@ -5,6 +5,7 @@ const ALLOWED_TAGS = new Set([
   'div', 'span', 'img', 'a', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'
 ]);
 const DROP_TAGS = new Set(['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'link', 'meta', 'svg', 'math', 'template']);
+/* span 与 class 用于受控 Markdown 格式；style 不在白名单中，内联样式始终会被移除。 */
 const ALLOWED_ATTRS = new Set(['class', 'id', 'href', 'src', 'alt', 'title', 'width', 'height', 'colspan', 'rowspan', 'align', 'loading']);
 
 export function escapeHtml(value) {

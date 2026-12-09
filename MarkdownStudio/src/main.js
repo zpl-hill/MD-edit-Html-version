@@ -2,7 +2,7 @@
 import { detectCapabilities } from "./platform.js";
 import { icon } from "./icons.js";
 import { hasNotices, buildNoticesMarkup } from "./notices.js";
-import { getPref, setPref, listRecent, touchRecent, createStorageAdapter, putEmergencyDraft, putEmergencyDraftSync, readEmergencyDraft, clearEmergencyDraft } from "./storage.js";
+import { getPref, setPref, listRecent, touchRecent, forgetRecent, createStorageAdapter, putEmergencyDraft, putEmergencyDraftSync, readEmergencyDraft, clearEmergencyDraft } from "./storage.js";
 import { createThemeController } from "./theme.js";
 import { createShortcutRegistry } from "./shortcuts.js";
 import { createParser } from "./parser.js";
@@ -23,7 +23,6 @@ import { createDocxExporter } from "./exportDocx.js";
 import { createHelpController } from "./help.js";
 import { imageFilesFromDataTransfer, imageFilesFromClipboard, fileToMarkdownImage, buildImageSnippet, toLocalAbsolutePath } from "./imageData.js";
 import { createImageInserter } from "./imageInsert.js";
-
 const $ = selector => document.querySelector(selector);
 
 let uiScale = 1.15;
@@ -241,6 +240,161 @@ const fileService = createFileService({
 });
 
 editorRef = createEditor({ parent: $('#editor-host'), initial: getPref('startupBlank', false) ? '' : SAMPLE });
+const colorController = (() => {
+  const menu = $('#color-menu');
+  const trigger = $('#toolbar [data-action="color"]');
+  const recentHost = $('#color-recent');
+  const picker = $('#custom-color-input');
+  const presets = {
+    '#E53935': 'md-color-red',
+    '#EF6C00': 'md-color-orange',
+    '#2E7D32': 'md-color-green',
+    '#1976D2': 'md-color-blue',
+    '#7B1FA2': 'md-color-purple',
+    '#616161': 'md-color-gray'
+  };
+  let recent = getPref('recentColors', []);
+  if (!Array.isArray(recent)) recent = [];
+  recent = recent.filter(value => /^#[0-9a-f]{6}$/i.test(value)).map(value => value.toLowerCase()).slice(0, 5);
+
+  function ensureCustomRule(hex) {
+    const value = String(hex || '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(value)) return;
+    let style = $('#mdsl-custom-color-styles');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'mdsl-custom-color-styles';
+      document.head.appendChild(style);
+    }
+    const className = 'md-color-custom-' + value.slice(1);
+    const selector = '.' + className + '{color:' + value + '}';
+    if (style.textContent.indexOf(selector) === -1) style.appendChild(document.createTextNode(selector + '\n'));
+  }
+
+  function colorClass(hex) {
+    const normalized = String(hex || '').toUpperCase();
+    return presets[normalized] || ('md-color-custom-' + normalized.slice(1).toLowerCase());
+  }
+
+  function syncStyles(source) {
+    const text = String(source || '');
+    if (text.indexOf('md-color-custom-') === -1) return;
+    const pattern = /md-color-custom-([0-9a-f]{6})/gi;
+    let match;
+    while ((match = pattern.exec(text)) !== null) ensureCustomRule('#' + match[1]);
+  }
+
+  function renderRecent() {
+    recentHost.replaceChildren();
+    if (!recent.length) {
+      const empty = document.createElement('span');
+      empty.className = 'color-menu-title';
+      empty.textContent = '暂无记录';
+      recentHost.appendChild(empty);
+      return;
+    }
+    recent.forEach(hex => {
+      const button = document.createElement('button');
+      button.className = 'color-option';
+      button.type = 'button';
+      button.setAttribute('role', 'menuitem');
+      button.setAttribute('data-color-hex', hex);
+      button.setAttribute('aria-label', '最近颜色 ' + hex);
+      const swatch = document.createElement('span');
+      swatch.className = 'color-swatch';
+      swatch.style.backgroundColor = hex;
+      const label = document.createElement('span');
+      label.textContent = hex;
+      button.append(swatch, label);
+      recentHost.appendChild(button);
+    });
+  }
+
+  function remember(hex) {
+    recent = [hex.toLowerCase()].concat(recent.filter(value => value.toLowerCase() !== hex.toLowerCase())).slice(0, 5);
+    setPref('recentColors', recent);
+    renderRecent();
+  }
+
+  function apply(hex) {
+    ensureCustomRule(hex);
+    try {
+      editorRef.applyColor(colorClass(hex));
+    } catch (e) {
+      close();
+      setStatus(e && e.message ? e.message : '上色失败');
+      return;
+    }
+    remember(hex);
+    close();
+    setStatus('已应用字体颜色 ' + hex);
+  }
+
+  function positionMenu() {
+    const rect = trigger.getBoundingClientRect();
+    const width = menu.offsetWidth || 250;
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const top = rect.bottom + menu.offsetHeight + 8 < window.innerHeight
+      ? rect.bottom + 6
+      : Math.max(8, rect.top - menu.offsetHeight - 6);
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+  }
+
+  function open() {
+    syncStyles(editorRef.getText());
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    positionMenu();
+    const firstOption = menu.querySelector('.color-option');
+    if (firstOption) firstOption.focus();
+  }
+
+  function close() {
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggle() {
+    if (menu.hidden) open();
+    else close();
+  }
+
+  menu.addEventListener('click', event => {
+    const clearButton = event.target.closest('[data-color-clear]');
+    if (clearButton) {
+      try {
+        editorRef.applyColor(null);
+        setStatus('已清除字体颜色');
+      } catch (e) {
+        setStatus(e && e.message ? e.message : '清除颜色失败');
+      }
+      close();
+      return;
+    }
+    const option = event.target.closest('[data-color-hex]');
+    if (option) {
+      const hex = option.getAttribute('data-color-hex');
+      if (/^#[0-9a-f]{6}$/i.test(hex || '')) apply(hex);
+    }
+  });
+  picker.addEventListener('change', () => {
+    if (/^#[0-9a-f]{6}$/i.test(picker.value)) apply(picker.value);
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!menu.hidden && !menu.contains(event.target) && !trigger.contains(event.target)) close();
+  });
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !menu.hidden) {
+      close();
+      trigger.focus();
+    }
+  });
+
+  renderRecent();
+  syncStyles(editorRef.getText());
+  return { open, close, toggle, syncStyles };
+})();
 const parser = createParser();
 
 /* 桌面版：把 ![](pic.png) / ![](C:/x/pic.png) 换成 WebView 能加载的内部 URL。
@@ -349,6 +503,7 @@ const help = createHelpController({
 
 editorRef.onChange(text => {
   dirty = true;
+  colorController.syncStyles(text);
   viewer.scheduleRender(text);
   updateCounts(text);
   setSaveStatus('有未保存更改');
@@ -666,6 +821,9 @@ async function activateRecent(item) {
 }
 
 function buildRecentItem(item, withBadge) {
+  const entry = document.createElement('div');
+  entry.className = 'recent-entry';
+  entry.dataset.id = item.id;
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'recent-item';
@@ -686,7 +844,18 @@ function buildRecentItem(item, withBadge) {
     meta.appendChild(badge);
   }
   button.append(name, meta);
-  return button;
+  entry.appendChild(button);
+  if (!item.path) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'recent-remove';
+    remove.dataset.removeRecent = item.id;
+    remove.setAttribute('aria-label', '删除缓存文件 ' + item.name);
+    remove.title = '删除本机缓存和最近记录（不删除原文件）';
+    remove.textContent = '×';
+    entry.appendChild(remove);
+  }
+  return entry;
 }
 
 function renderRecent() {
@@ -750,6 +919,16 @@ function bindRecentList(selector) {
   const root = $(selector);
   if (!root) return;
   root.addEventListener('click', event => {
+    const remove = event.target.closest('.recent-remove[data-remove-recent]');
+    if (remove) {
+      event.preventDefault();
+      event.stopPropagation();
+      deleteCachedRecent(remove.getAttribute('data-remove-recent')).catch(e => {
+        console.error('[recent]', e);
+        setStatus('删除缓存失败：' + (e && e.message ? e.message : e));
+      });
+      return;
+    }
     const button = event.target.closest('.recent-item[data-id]');
     if (!button) return;
     const id = button.getAttribute('data-id');
@@ -760,6 +939,22 @@ function bindRecentList(selector) {
       setStatus('切换失败：' + (e && e.message ? e.message : e));
     });
   });
+}
+
+async function deleteCachedRecent(id) {
+  const item = listRecent().find(entry => entry.id === id);
+  if (!item || item.path) return;
+  if (!window.confirm('确定删除“' + item.name + '”的本机缓存和最近记录吗？不会删除磁盘上的原文件。')) return;
+
+  const deleted = await storage.deleteDoc(id);
+  if (deleted === false) throw new Error('正文缓存未能删除');
+  const snapshotsCleared = await storage.clearSnapshots(id);
+  if (snapshotsCleared === false) throw new Error('快照缓存未能删除');
+  if (!forgetRecent(id)) throw new Error('缓存已删除，但最近文件记录无法保存更新');
+
+  renderRecent();
+  renderQuickList();
+  setStatus('已删除本机缓存和最近记录：' + item.name);
 }
 bindRecentList('#recent-list');
 bindRecentList('#recent-switch-list');
@@ -902,6 +1097,7 @@ const shortcuts = createShortcutRegistry(window);
 shortcuts.register('Alt+N', requestNew);
 shortcuts.register('Ctrl+Alt+N', requestNew);
 shortcuts.register('Alt+I', () => imageInserter.open());
+shortcuts.register('Alt+Shift+C', () => colorController.toggle());
 shortcuts.register('Ctrl+O', openFile);
 shortcuts.register('Ctrl+S', saveFile);
 shortcuts.register('Ctrl+Shift+S', saveAs);
@@ -936,6 +1132,7 @@ $('#toolbar').addEventListener('click', event => {
   else if (action === 'save') saveFile();
   else if (action === 'save-as') saveAs();
   else if (action === 'image') imageInserter.open();
+  else if (action === 'color') colorController.toggle();
   else if (action === 'pdf') printController.print();
   else if (action === 'print') printController.print();
   else if (action === 'print-setup') printSetup.open();

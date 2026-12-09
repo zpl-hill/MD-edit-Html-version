@@ -95,6 +95,31 @@ button { font-family: inherit; cursor: pointer; }
 .tbtn.icon-btn { min-width: calc(32px * var(--ui-scale)); text-align: center; padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale)); }
 .toolbar-sep { width: 1px; height: calc(20px * var(--ui-scale)); background: rgba(255,255,255,.22); margin: 0 calc(4px * var(--ui-scale)); flex: 0 0 auto; }
 
+/* 字体颜色菜单挂在 body 下，避免被可横向滚动的工具栏裁切。 */
+.color-menu {
+  position: fixed; z-index: 1200; width: 250px; padding: 10px;
+  background: var(--panel); color: var(--fg); border: 1px solid var(--border);
+  border-radius: 8px; box-shadow: 0 8px 26px rgba(16, 32, 52, .24);
+}
+.color-menu[hidden] { display: none; }
+.color-menu-title { margin: 0 0 7px; color: var(--muted); font-size: var(--fs-tiny); }
+.color-palette { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.color-option {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 7px;
+  border: 1px solid transparent; border-radius: 5px; background: transparent;
+  color: var(--fg); text-align: left; font-size: var(--fs-small);
+}
+.color-option:hover, .color-option:focus-visible { background: var(--accent-soft); border-color: var(--border); }
+.color-swatch { width: 16px; height: 16px; flex: 0 0 16px; border: 1px solid rgba(80, 90, 100, .35); border-radius: 50%; }
+.color-menu-divider { height: 1px; margin: 9px 0; background: var(--border); }
+.color-recent { display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px; }
+.color-recent .color-option { width: auto; padding: 4px; }
+.color-recent .color-option span:last-child { display: none; }
+.color-custom-label { display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-small); }
+.color-custom-label input { width: 34px; height: 28px; padding: 1px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); }
+#color-menu:focus-within { outline: none; }
+:root[data-theme="dark"] .color-menu { box-shadow: 0 8px 26px rgba(0, 0, 0, .5); }
+
 /* 视图模式分段控件 */
 .view-switch { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 7px; background: rgba(0,0,0,.2); flex: 0 0 auto; }
 .view-switch .tbtn { background: transparent; border-color: transparent; padding: calc(5px * var(--ui-scale)) calc(9px * var(--ui-scale)); }
@@ -117,6 +142,7 @@ body.mdsl-print-mode .toolbar-actions > [data-action="open"],
 body.mdsl-print-mode .toolbar-actions > [data-action="save"],
 body.mdsl-print-mode .toolbar-actions > [data-action="save-as"],
 body.mdsl-print-mode .toolbar-actions > [data-action="image"],
+body.mdsl-print-mode .toolbar-actions > [data-action="color"],
 body.mdsl-print-mode .toolbar-actions > [data-action="find"],
 body.mdsl-print-mode .toolbar-actions > [data-action="help"],
 body.mdsl-print-mode .toolbar-actions > [data-action="docx"],
@@ -254,16 +280,36 @@ body.view-reader .preview-pane .pane-title { justify-content: center; }
 .recent-title { border-top: 1px solid var(--border); }
 .recent-list { flex: 2 1 0; min-height: calc(170px * var(--ui-scale)); overflow: auto; padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale)); }
 .recent-empty, .toc-empty { color: var(--muted); font-size: var(--fs-small); padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale)); }
+.recent-entry { position: relative; }
 .recent-item {
   display: block; width: 100%; text-align: left;
   border: 0; background: transparent; color: var(--fg);
-  padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale));
+  padding: calc(6px * var(--ui-scale)) calc(30px * var(--ui-scale)) calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale));
   font-size: var(--fs-small); border-radius: 4px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .recent-item:hover { background: var(--accent-soft); color: var(--accent); }
 .recent-name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-meta { display: block; font-size: .88em; opacity: .7; margin-top: 1px; }
+.recent-remove {
+  position: absolute; top: calc(3px * var(--ui-scale)); right: calc(3px * var(--ui-scale));
+  width: calc(24px * var(--ui-scale)); height: calc(24px * var(--ui-scale));
+  padding: 0; border: 0; border-radius: 4px;
+  color: var(--muted); background: transparent; font: inherit; line-height: 1; cursor: pointer;
+}
+.recent-remove:hover, .recent-remove:focus-visible { color: var(--danger, #c33); background: var(--accent-soft); }
+.recent-switch-list .recent-entry {
+  border: 1px solid var(--border); border-radius: 5px;
+  background: var(--bg); margin-bottom: calc(7px * var(--ui-scale));
+}
+.recent-switch-list .recent-item {
+  display: block; width: 100%; white-space: normal; overflow: visible;
+  border: 0; border-radius: 5px; background: transparent; margin: 0;
+  padding: calc(9px * var(--ui-scale)) calc(36px * var(--ui-scale)) calc(9px * var(--ui-scale)) calc(11px * var(--ui-scale));
+}
+.recent-switch-list .recent-entry:hover { border-color: var(--accent); }
+.recent-switch-list .recent-entry.is-current { border-color: var(--accent); background: var(--accent-soft); }
+.recent-switch-list .recent-item.is-current { background: transparent; }
 
 /* ---------- 最近文件快速切换：阅读模式也可用 ----------
    阅读模式整宽铺满、侧栏隐藏，工具栏也已达宽度上限，所以用一个悬浮入口
@@ -279,6 +325,9 @@ body.view-reader:not(.mdsl-print-mode) .recent-fab {
   border: 1px solid var(--border); border-radius: 6px;
   box-shadow: 0 3px 12px rgba(16, 32, 52, .16); cursor: pointer;
 }
+body.view-reader:has(.banner.visible):not(.mdsl-print-mode) .recent-fab {
+  top: calc(var(--toolbar-h) + var(--tabbar-h) + var(--banner-h) + 10px);
+}
 body.view-reader .recent-fab:hover { color: var(--accent); border-color: var(--accent); }
 body.mdsl-print-mode .recent-fab { display: none !important; }
 .dialog-card.recent-card { width: min(560px, 92vw); }
@@ -287,14 +336,6 @@ body.mdsl-print-mode .recent-fab { display: none !important; }
   margin: calc(12px * var(--ui-scale)) 0 calc(10px * var(--ui-scale));
 }
 .recent-switch-list { max-height: min(52vh, 420px); overflow: auto; }
-.recent-switch-list .recent-item {
-  display: block; width: 100%; white-space: normal; overflow: visible;
-  border: 1px solid var(--border); border-radius: 5px;
-  background: var(--bg); margin-bottom: calc(7px * var(--ui-scale));
-  padding: calc(9px * var(--ui-scale)) calc(11px * var(--ui-scale));
-}
-.recent-switch-list .recent-item:hover { border-color: var(--accent); }
-.recent-switch-list .recent-item.is-current { border-color: var(--accent); background: var(--accent-soft); }
 .recent-badge { font-style: normal; color: var(--accent); font-weight: 600; }
 .recent-switch-foot {
   display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -326,6 +367,27 @@ body.mdsl-print-mode .recent-fab { display: none !important; }
 .editor-host .cm-scroller { overflow: auto; }
 .editor-host .cm-content, .editor-host .cm-gutters { font-size: var(--fs-editor); }
 .markdown-body { flex: 1; min-height: 0; overflow: auto; padding: calc(22px * var(--ui-scale)) calc(28px * var(--ui-scale)) 60px; line-height: 1.7; }
+
+/* Markdown Studio Lite 受控字体颜色类；同一规则用于屏幕预览、分页打印与 PDF。 */
+.md-color-red { color: #E53935; }
+.md-color-orange { color: #EF6C00; }
+.md-color-green { color: #2E7D32; }
+.md-color-blue { color: #1976D2; }
+.md-color-purple { color: #7B1FA2; }
+.md-color-gray { color: #616161; }
+:root[data-theme="dark"] .markdown-body .md-color-red { color: #ff7772; }
+:root[data-theme="dark"] .markdown-body .md-color-orange { color: #ffad66; }
+:root[data-theme="dark"] .markdown-body .md-color-green { color: #80d98a; }
+:root[data-theme="dark"] .markdown-body .md-color-blue { color: #79baff; }
+:root[data-theme="dark"] .markdown-body .md-color-purple { color: #d498f0; }
+:root[data-theme="dark"] .markdown-body .md-color-gray { color: #BDBDBD; }
+@media print {
+  .md-color-red, .md-color-orange, .md-color-green, .md-color-blue, .md-color-purple,
+  .md-color-gray, [class^="md-color-custom-"] {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
 
 /* ---------- 阅读模式：预览内查找 ---------- */
 .preview-pane { position: relative; }

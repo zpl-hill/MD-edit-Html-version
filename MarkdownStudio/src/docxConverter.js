@@ -2,8 +2,26 @@
 import { stripTags } from "./sanitizer.js";
 import { texToOmml, splitMathSegments, standaloneMath } from "./omml.js";
 import { AUTHOR_DOCX_CREATOR } from "./author.js";
-
 function D() { return globalThis.docx; }
+const DOCX_COLOR_CLASSES = {
+  'md-color-red': 'E53935',
+  'md-color-orange': 'EF6C00',
+  'md-color-green': '2E7D32',
+  'md-color-blue': '1976D2',
+  'md-color-purple': '7B1FA2',
+  'md-color-gray': '616161'
+};
+
+function colorFromHtmlSpan(raw) {
+  const match = /^<span\b[^>]*\bclass\s*=\s*(["'])([^"']*)\1[^>]*>$/i.exec(raw.trim());
+  if (!match) return null;
+  const colorClass = match[2].split(/\s+/).find(name =>
+    Object.prototype.hasOwnProperty.call(DOCX_COLOR_CLASSES, name) ||
+    /^md-color-custom-[0-9a-f]{6}$/i.test(name)
+  );
+  if (!colorClass) return null;
+  return DOCX_COLOR_CLASSES[colorClass] || colorClass.slice('md-color-custom-'.length).toUpperCase();
+}
 
 function textFallback(token) {
   return [{ type: 'text', text: token.text || '' }];
@@ -27,23 +45,26 @@ function mathComponent(seg, ctx, style) {
 async function inline(tokens, style, ctx) {
   const d = D();
   const runs = [];
+  let activeColor = null;
+  const colorStack = [];
   for (const token of (tokens || [])) {
+    const effectiveStyle = activeColor ? Object.assign({}, style, { color: activeColor }) : style;
     switch (token.type) {
       case 'text': {
         for (const seg of splitMathSegments(token.text || '')) {
           if (seg.type === 'math') runs.push(mathComponent(seg, ctx, style));
-          else if (seg.value) runs.push(new d.TextRun(Object.assign({ text: seg.value }, style)));
+          else if (seg.value) runs.push(new d.TextRun(Object.assign({ text: seg.value }, effectiveStyle)));
         }
         break;
       }
       case 'strong':
-        runs.push(...await inline(token.tokens || textFallback(token), Object.assign({}, style, { bold: true }), ctx));
+        runs.push(...await inline(token.tokens || textFallback(token), Object.assign({}, effectiveStyle, { bold: true }), ctx));
         break;
       case 'em':
-        runs.push(...await inline(token.tokens || textFallback(token), Object.assign({}, style, { italics: true }), ctx));
+        runs.push(...await inline(token.tokens || textFallback(token), Object.assign({}, effectiveStyle, { italics: true }), ctx));
         break;
       case 'del':
-        runs.push(...await inline(token.tokens || textFallback(token), Object.assign({}, style, { strike: true }), ctx));
+        runs.push(...await inline(token.tokens || textFallback(token), Object.assign({}, effectiveStyle, { strike: true }), ctx));
         break;
       case 'codespan':
         runs.push(new d.TextRun({ text: token.text || '', font: 'Consolas', color: 'A31515' }));
@@ -52,7 +73,7 @@ async function inline(tokens, style, ctx) {
         runs.push(new d.ExternalHyperlink({
           link: token.href || '',
           children: await inline(token.tokens || textFallback(token),
-            Object.assign({}, style, { color: '0563C1', underline: {} }), ctx)
+            Object.assign({}, effectiveStyle, { color: '0563C1', underline: {} }), ctx)
         }));
         break;
       case 'image': {
@@ -74,11 +95,30 @@ async function inline(tokens, style, ctx) {
         runs.push(new d.TextRun({ break: 1 }));
         break;
       case 'html':
-        runs.push(new d.TextRun(Object.assign({ text: stripTags(token.text || '') }, style)));
+      {
+        const raw = String(token.text || '').trim();
+        const paired = /^<span\b([^>]*)>([\s\S]*)<\/span\s*>$/i.exec(raw);
+        if (paired) {
+          const color = colorFromHtmlSpan('<span' + paired[1] + '>');
+          const text = stripTags(paired[2]);
+          if (text) runs.push(new d.TextRun(Object.assign({ text }, color ? Object.assign({}, effectiveStyle, { color }) : effectiveStyle)));
+          break;
+        }
+        if (/^<span\b/i.test(raw)) {
+          colorStack.push(activeColor);
+          activeColor = colorFromHtmlSpan(raw) || activeColor;
+          break;
+        }
+        if (/^<\/span\s*>$/i.test(raw)) {
+          activeColor = colorStack.length ? colorStack.pop() : null;
+          break;
+        }
+        runs.push(new d.TextRun(Object.assign({ text: stripTags(raw) }, effectiveStyle)));
         break;
+      }
       default:
-        if (token.tokens) runs.push(...await inline(token.tokens, style, ctx));
-        else if (token.text) runs.push(new d.TextRun(Object.assign({ text: token.text }, style)));
+        if (token.tokens) runs.push(...await inline(token.tokens, effectiveStyle, ctx));
+        else if (token.text) runs.push(new d.TextRun(Object.assign({ text: token.text }, effectiveStyle)));
     }
   }
   return runs;
