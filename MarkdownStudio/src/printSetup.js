@@ -1,7 +1,7 @@
 /* printSetup.js — 打印设置对话框：纸张、方向、页边距（预设 + 自定义四边）。
    只负责界面与表单，真正的分页 / 出纸由 print.js 完成；
    设置经 options.persist 交给调用方持久化（storage 层不在此处引入）。 */
-import { PAPERS, MARGIN_PRESETS, normalizeSettings } from "./print.js";
+import { PAPERS, MARGIN_PRESETS, normalizeSettings, normalizeFontSize } from "./print.js";
 
 const PAPER_ORDER = ['a4', 'a3', 'b5', 'letter'];
 const PRESET_ORDER = ['normal', 'narrow', 'wide', 'custom'];
@@ -19,6 +19,7 @@ export function createPrintSetup(options) {
   const paperEl = $('print-paper');
   const orientationEl = $('print-orientation');
   const presetEl = $('print-margin-preset');
+  const fontSizeEl = $('print-font-size');
   const mm = {
     top: $('print-mt'), right: $('print-mr'), bottom: $('print-mb'), left: $('print-ml')
   };
@@ -41,6 +42,7 @@ export function createPrintSetup(options) {
       paper: PAPERS[paperEl.value] ? paperEl.value : 'a4',
       orientation: orientationEl.value === 'landscape' ? 'landscape' : 'portrait',
       preset,
+      fontSize: normalizeFontSize(fontSizeEl.value),
       margins: {
         top: mm.top.value === '' ? 0 : Number(mm.top.value),
         right: mm.right.value === '' ? 0 : Number(mm.right.value),
@@ -68,6 +70,7 @@ export function createPrintSetup(options) {
     const thin = Math.min(next.margins.top, next.margins.right, next.margins.bottom, next.margins.left) < 5;
     noteEl.textContent = '纸张 ' + (landscape ? paper.h : paper.w) + ' × ' + (landscape ? paper.w : paper.h)
       + ' mm · 可打印区 ' + Math.max(0, Math.round(w)) + ' × ' + Math.max(0, Math.round(h)) + ' mm'
+      + ' · 正文 ' + next.fontSize + ' pt'
       + (thin ? '（边距小于 5 mm，部分打印机会裁切内容）' : '');
     noteEl.classList.toggle('warn', thin);
   }
@@ -77,6 +80,7 @@ export function createPrintSetup(options) {
     paperEl.value = next.paper;
     orientationEl.value = next.orientation;
     presetEl.value = next.preset;
+    fontSizeEl.value = String(next.fontSize);
     syncMarginInputs(next.preset, next.margins);
     updateNote();
     return next;
@@ -110,12 +114,16 @@ export function createPrintSetup(options) {
       // 直接改数字即视为自定义，避免「预设 + 手改」的混合状态
       presetEl.value = 'custom';
       syncMarginInputs('custom', readForm().margins);
+    } else if (event.target === fontSizeEl) {
+      // 失焦/提交时把越界值收敛到 8–18pt，避免提示与实际生效值不一致
+      fontSizeEl.value = String(normalizeFontSize(fontSizeEl.value));
     }
     updateNote();
   });
 
   dialog.addEventListener('input', event => {
-    if (event.target === mm.top || event.target === mm.right || event.target === mm.bottom || event.target === mm.left) updateNote();
+    if (event.target === mm.top || event.target === mm.right || event.target === mm.bottom || event.target === mm.left
+      || event.target === fontSizeEl) updateNote();
   });
 
   dialog.addEventListener('click', event => {

@@ -200,6 +200,12 @@
           <label>右 <input type="number" id="print-mr" min="0" max="60" step="1"> mm</label>
         </div>
       </div>
+
+      <div class="print-row">
+        <span class="print-label">正文字号</span>
+        <input type="number" id="print-font-size" class="print-input print-num" min="8" max="18" step="0.5" aria-label="打印正文字号，单位 pt">
+        <span class="print-unit">pt（8–18，标题与代码按比例联动；只影响打印与 PDF）</span>
+      </div>
     </div>
 
     <p class="print-layout-note" id="print-layout-note"></p>

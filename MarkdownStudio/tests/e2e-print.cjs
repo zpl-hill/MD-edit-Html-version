@@ -253,6 +253,70 @@ const LONG = Array.from({ length: 70 }, (_, i) =>
   const afterEsc = await evaluate(`document.body.classList.contains('mdsl-print-mode')`);
   check('按 Esc 退出打印预览', afterEsc === false, `mode=${afterEsc}`);
 
+  // V1.14：打印正文字号（仅打印/PDF；标题/代码/页眉等比联动；分页与出纸同源）
+  // 上面的刷新可能让编辑器回到初始草稿；重新灌入长文档，页数对比才有意义
+  await evaluate(`(document.querySelector('.cm-content').focus(), true)`);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65, modifiers: 2 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65, modifiers: 2 });
+  await sleep(150);
+  await send('Input.insertText', { text: '# 字号联动测试\n\n## 二级标题\n\n```js\nconst x = 1;\n```\n\n' + LONG });
+  await sleep(900);
+  await openSetup();
+  const fsDefault = await evaluate(`document.getElementById('print-font-size').value`);
+  check('字号控件默认 10.5 pt', fsDefault === '10.5', fsDefault);
+  const screenFonts = await evaluate(`(() => ({
+    editor: getComputedStyle(document.querySelector('.cm-content')).fontSize,
+    preview: getComputedStyle(document.querySelector('#preview p')).fontSize
+  }))()`);
+  await evaluate(`(document.querySelector('[data-print="preview"]').click(), true)`);
+  await sleep(800);
+  const basePages = await evaluate(`document.querySelectorAll('#print-pages .print-page').length`);
+
+  await openSetup();
+  await evaluate(SET_NUM('#print-font-size', '14'));
+  const fsNote = await evaluate(`document.getElementById('print-layout-note').textContent`);
+  check('版面提示显示正文 14 pt', /正文 14 pt/.test(fsNote), fsNote);
+  await evaluate(`(document.querySelector('[data-print="preview"]').click(), true)`);
+  await sleep(800);
+  const fsState = await evaluate(`(() => {
+    const root = document.getElementById('print-pages');
+    const page = root.querySelector('.print-page');
+    const ratio = sel => {
+      const el = page.querySelector(sel);
+      return el ? parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(page).fontSize) : null;
+    };
+    return {
+      varValue: getComputedStyle(document.documentElement).getPropertyValue('--print-body-size').trim(),
+      pagePx: parseFloat(getComputedStyle(page).fontSize),
+      h1: ratio('h1'), h2: ratio('h2'), pre: ratio('pre'), header: ratio('.print-header'),
+      pages: root.querySelectorAll('.print-page').length
+    };
+  })()`);
+  check('根变量与预览字号 = 14 pt', fsState.varValue === '14pt' && Math.abs(fsState.pagePx - 14 * 96 / 72) < 0.5,
+    fsState.varValue + ' / ' + fsState.pagePx + 'px');
+  check('标题/代码/页眉按比例联动', Math.abs(fsState.h1 - 1.62) < 0.03 && Math.abs(fsState.h2 - 1.33) < 0.03
+    && Math.abs(fsState.pre - 0.81) < 0.03 && Math.abs(fsState.header - 0.81) < 0.03,
+    [fsState.h1, fsState.h2, fsState.pre, fsState.header].map(v => v && v.toFixed(2)).join('/'));
+  check('字号变大后页数随之增加', fsState.pages > basePages, basePages + ' → ' + fsState.pages);
+  const screenAfter = await evaluate(`(() => ({
+    editor: getComputedStyle(document.querySelector('.cm-content')).fontSize,
+    preview: getComputedStyle(document.querySelector('#preview p')).fontSize
+  }))()`);
+  check('编辑器与阅读预览字号不受影响', screenAfter.editor === screenFonts.editor && screenAfter.preview === screenFonts.preview,
+    screenAfter.editor + ' / ' + screenAfter.preview);
+
+  await send('Page.reload');
+  await sleep(2600);
+  await openSetup();
+  const fsPersisted = await evaluate(`document.getElementById('print-font-size').value`);
+  check('刷新后字号保持 14 pt', fsPersisted === '14', fsPersisted);
+  await evaluate(SET_NUM('#print-font-size', '99'));
+  const clampedHigh = await evaluate(`document.getElementById('print-font-size').value`);
+  await evaluate(SET_NUM('#print-font-size', '1'));
+  const clampedLow = await evaluate(`document.getElementById('print-font-size').value`);
+  check('越界输入收敛到 8–18 pt', clampedHigh === '18' && clampedLow === '8', clampedHigh + ' / ' + clampedLow);
+  await evaluate(`(document.querySelector('[data-print="cancel"]').click(), true)`);
+
   const failed = results.filter(r => !r.pass);
   console.log(`\n${failed.length === 0 ? 'ALL PASS' : 'FAILURES: ' + failed.length} (${results.length} checks)`);
   ws.close(); edge.kill();

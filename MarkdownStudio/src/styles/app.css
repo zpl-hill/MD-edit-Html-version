@@ -589,6 +589,8 @@ body.mdsl-print-mode .recent-fab { display: none !important; }
 }
 .print-input { min-width: calc(170px * var(--ui-scale)); }
 .print-input.print-wide { flex: 1 1 auto; }
+.print-input.print-num { min-width: calc(96px * var(--ui-scale)); text-align: center; }
+.print-unit { font-size: var(--fs-tiny); color: var(--muted); line-height: 1.5; }
 .print-input:focus,
 .print-mm input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); outline: none; }
 .print-mm { display: flex; align-items: center; gap: calc(10px * var(--ui-scale)); flex-wrap: wrap; }

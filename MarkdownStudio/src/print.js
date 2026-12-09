@@ -5,6 +5,18 @@ import { paginate } from "./paginator.js";
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
+/* 打印正文字号（pt）。标题/代码/页眉页脚在 print.css 里按倍数跟随，
+   所以这个值同时决定预览分页与真实出纸的字号；旧存档缺字段时回落到 10.5。 */
+const DEFAULT_FONT_SIZE = 10.5;
+const MIN_FONT_SIZE = 8;
+const MAX_FONT_SIZE = 18;
+
+export function normalizeFontSize(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_FONT_SIZE;
+  return Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, Math.round(n * 10) / 10));
+}
+
 /* 纸张尺寸（mm）。@page 用 CSS 关键字而非裸尺寸：打印机会按名字匹配纸盒，
    写成 210mm 297mm 时部分驱动会识别不出而缩放。 */
 export const PAPERS = {
@@ -49,7 +61,7 @@ export function normalizeSettings(input) {
   const margins = preset === 'custom'
     ? normalizeMargins(src.margins)
     : Object.assign({}, MARGIN_PRESETS[preset] || MARGIN_PRESETS.normal);
-  return { paper, orientation, preset, margins };
+  return { paper, orientation, preset, margins, fontSize: normalizeFontSize(src.fontSize) };
 }
 
 export function createPrintController(options) {
@@ -85,6 +97,9 @@ export function createPrintController(options) {
     const m = settings.margins;
     pageRule.textContent = '@page { size: ' + g.paper.css + ' ' + settings.orientation + '; margin: '
       + m.top + 'mm ' + m.right + 'mm ' + m.bottom + 'mm ' + m.left + 'mm; }';
+    /* 挂在根元素上：分页测量容器 .mdsl-measure 在 body 下、不在 .print-pages 内，
+       只有根节点能让「测量字号」与「出纸字号」共用同一个值，避免页数算错。 */
+    document.documentElement.style.setProperty('--print-body-size', settings.fontSize + 'pt');
     /* 屏幕上预览的白色纸张 = 整张纸，页边距用 padding 表现（所见即所得）。
        若只画可打印区，文字会紧贴白纸边缘，看起来像没有边距。 */
     pagesRoot.style.setProperty('--page-w', g.widthMm + 'mm');
@@ -127,7 +142,8 @@ export function createPrintController(options) {
     const w = (landscape ? paper.h : paper.w) - target.margins.left - target.margins.right;
     const h = (landscape ? paper.w : paper.h) - target.margins.top - target.margins.bottom;
     return paper.label + ' ' + (landscape ? '横向' : '纵向')
-      + ' · 可打印区 ' + Math.max(0, Math.round(w)) + '×' + Math.max(0, Math.round(h)) + ' mm';
+      + ' · 可打印区 ' + Math.max(0, Math.round(w)) + '×' + Math.max(0, Math.round(h)) + ' mm'
+      + ' · 正文 ' + target.fontSize + ' pt';
   }
 
   function applyZoom() {
@@ -236,6 +252,7 @@ export function createPrintController(options) {
         orientation: settings.orientation,
         margins: Object.assign({}, settings.margins),
         preset: settings.preset,
+        fontSize: settings.fontSize,
         widthMm: g.widthMm,
         heightMm: g.heightMm,
         contentW: g.contentW,

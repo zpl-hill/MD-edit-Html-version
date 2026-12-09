@@ -2,6 +2,7 @@
 .workbuddy/
 
 # Build & test artifacts
+**/dist/*.exe
 **/dist/build.log
 **/dist/probe*.log
 **/dist/downloads/
